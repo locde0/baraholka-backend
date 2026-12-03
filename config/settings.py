@@ -74,6 +74,7 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Baraholka KMA API",
     "DESCRIPTION": "REST API барахолки НаУКМА",
     "VERSION": "1.0.0",
+    "SCHEMA_PATH_PREFIX": r"/api/v1",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": False,
     "SWAGER_UI_DIST": "SIDECAR",

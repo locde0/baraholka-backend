@@ -14,19 +14,19 @@ MICROSOFT_LOGIN_URL = 'https://login.microsoftonline.com'
 
 
 class MicrosoftAuthError(Exception):
-    """The token did not pass verification."""
+    pass
 
 
 class MicrosoftAuthNotConfigured(MicrosoftAuthError):
-    """MICROSOFT_CLIENT_ID or MICROSOFT_TENANT_ID is not set."""
+    pass
 
 
 class EmailDomainNotAllowed(MicrosoftAuthError):
-    """The account is not from an allowed domain."""
+    pass
 
 
 class UserBlocked(MicrosoftAuthError):
-    """The administrator has blocked the user."""
+    pass
 
 
 def is_allowed_email_domain(email: str) -> bool:
@@ -113,12 +113,6 @@ def issue_tokens(user: User) -> dict:
 
 
 def revoke_sessions(user: User) -> None:
-    """
-    Blacklist every refresh token of the user, so all their devices are signed out.
-
-    A blocked user is already refused on the next request (JWT auth checks is_active), but without this
-    the old sessions would come back to life after unblocking.
-    """
     for token in OutstandingToken.objects.filter(user=user, blacklistedtoken__isnull=True):
         BlacklistedToken.objects.get_or_create(token=token)
 

@@ -1,4 +1,5 @@
 from django.conf import settings
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import filters, generics, permissions, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser
@@ -13,10 +14,17 @@ from users.permissions import IsAdmin
 from users.serializers import (
     AdminUserSerializer,
     AvatarSerializer,
+    ErrorSerializer,
+    MicrosoftConfigSerializer,
     MicrosoftLoginSerializer,
     PublicUserSerializer,
+    TokenPairSerializer,
     UserSerializer,
 )
+
+
+def error_response(detail, code, http_status):
+    return Response(ErrorSerializer({'detail': detail, 'code': code}).data, status=http_status)
 
 
 class PublicAuthView(APIView):
@@ -25,19 +33,35 @@ class PublicAuthView(APIView):
 
 
 class MicrosoftConfigView(PublicAuthView):
+    @extend_schema(
+        summary='Налаштування входу через Microsoft',
+        description='Ідентифікатори застосунку Entra ID для MSAL на фронтенді. Вони не секретні.',
+        responses={
+            200: MicrosoftConfigSerializer,
+            503: OpenApiResponse(ErrorSerializer, description='Вхід через Microsoft не налаштовано'),
+        },
+    )
     def get(self, request):
         if not settings.MICROSOFT_CLIENT_ID or not settings.MICROSOFT_TENANT_ID:
-            return Response(
-                {'detail': 'Вхід через Microsoft не налаштовано.', 'code': 'microsoft_not_configured'},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
-        return Response({'client_id': settings.MICROSOFT_CLIENT_ID, 'tenant_id': settings.MICROSOFT_TENANT_ID})
+            return error_response('Вхід через Microsoft не налаштовано.', 'microsoft_not_configured',
+                                  status.HTTP_503_SERVICE_UNAVAILABLE)
+        config = {'client_id': settings.MICROSOFT_CLIENT_ID, 'tenant_id': settings.MICROSOFT_TENANT_ID}
+        return Response(MicrosoftConfigSerializer(config).data)
 
 
 class MicrosoftLoginView(PublicAuthView):
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = 'auth_microsoft'
 
+    @extend_schema(
+        request=MicrosoftLoginSerializer,
+        responses={
+            200: TokenPairSerializer,
+            401: OpenApiResponse(ErrorSerializer),
+            403: OpenApiResponse(ErrorSerializer),
+            503: OpenApiResponse(ErrorSerializer),
+        },
+    )
     def post(self, request):
         serializer = MicrosoftLoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -45,22 +69,18 @@ class MicrosoftLoginView(PublicAuthView):
         try:
             user = services.login_with_microsoft(serializer.validated_data['id_token'])
         except services.MicrosoftAuthNotConfigured:
-            return self.error('Вхід через Microsoft не налаштовано.', 'microsoft_not_configured',
-                              status.HTTP_503_SERVICE_UNAVAILABLE)
+            return error_response('Вхід через Microsoft не налаштовано.', 'microsoft_not_configured',
+                                  status.HTTP_503_SERVICE_UNAVAILABLE)
         except services.EmailDomainNotAllowed:
-            return self.error('Вхід доступний лише з університетським акаунтом.', 'domain_not_allowed',
-                              status.HTTP_403_FORBIDDEN)
+            return error_response('Вхід доступний лише з університетським акаунтом.', 'domain_not_allowed',
+                                  status.HTTP_403_FORBIDDEN)
         except services.UserBlocked:
-            return self.error('Акаунт заблоковано.', 'user_blocked', status.HTTP_403_FORBIDDEN)
+            return error_response('Акаунт заблоковано.', 'user_blocked', status.HTTP_403_FORBIDDEN)
         except services.MicrosoftAuthError:
-            return self.error('Не вдалося підтвердити вхід через Microsoft.', 'invalid_token',
-                              status.HTTP_401_UNAUTHORIZED)
+            return error_response('Не вдалося підтвердити вхід через Microsoft.', 'invalid_token',
+                                  status.HTTP_401_UNAUTHORIZED)
 
-        return Response(services.issue_tokens(user))
-
-    @staticmethod
-    def error(detail, code, http_status):
-        return Response({'detail': detail, 'code': code}, status=http_status)
+        return Response(TokenPairSerializer(services.issue_tokens(user)).data)
 
 
 class MeView(generics.RetrieveUpdateAPIView):
@@ -82,6 +102,10 @@ class AvatarView(APIView):
     permission_classes = (permissions.IsAuthenticated,)
     parser_classes = (MultiPartParser,)
 
+    @extend_schema(
+        request={'multipart/form-data': AvatarSerializer},
+        responses={200: UserSerializer},
+    )
     def put(self, request):
         serializer = AvatarSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -93,6 +117,7 @@ class AvatarView(APIView):
         self.delete_file(old_avatar)
         return Response(UserSerializer(user, context={'request': request}).data)
 
+    @extend_schema(summary='Прибрати аватар', responses={204: None})
     def delete(self, request):
         user = request.user
         old_avatar = user.avatar.name
@@ -112,8 +137,6 @@ class AdminPagination(PageNumberPagination):
 
 
 class AdminUserListView(generics.ListAPIView):
-    """GET /admin/users/?search=...&is_active=false"""
-
     serializer_class = AdminUserSerializer
     permission_classes = (IsAdmin,)
     pagination_class = AdminPagination
@@ -129,8 +152,6 @@ class AdminUserListView(generics.ListAPIView):
 
 
 class AdminUserDetailView(generics.RetrieveUpdateAPIView):
-    """PATCH {"is_active": false} blocks the user and signs them out everywhere; {"role": "admin"} promotes."""
-
     serializer_class = AdminUserSerializer
     permission_classes = (IsAdmin,)
     queryset = User.objects.all()
