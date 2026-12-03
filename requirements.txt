@@ -23,6 +23,7 @@ inflection==0.5.1
 jmespath==1.1.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
+pillow==13.0.0
 psycopg2-binary==2.9.13
 python-dateutil==2.9.0.post0
 PyYAML==6.0.4
