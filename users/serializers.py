@@ -8,6 +8,21 @@ class MicrosoftLoginSerializer(serializers.Serializer):
     id_token = serializers.CharField(max_length=10000, trim_whitespace=True)
 
 
+class MicrosoftConfigSerializer(serializers.Serializer):
+    client_id = serializers.CharField()
+    tenant_id = serializers.CharField()
+
+
+class TokenPairSerializer(serializers.Serializer):
+    access = serializers.CharField()
+    refresh = serializers.CharField()
+
+
+class ErrorSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+    code = serializers.CharField()
+
+
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -29,8 +44,6 @@ class PublicUserSerializer(serializers.ModelSerializer):
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
-    """An admin sees everything about a user, but changes only the role and the block."""
-
     class Meta:
         model = User
         fields = (
@@ -42,7 +55,6 @@ class AdminUserSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         target = self.instance
         if target == self.context['request'].user:
-            # Otherwise the last admin could lock everyone, themselves included, out of the admin panel.
             raise serializers.ValidationError('Не можна змінювати власну роль чи блокувати себе.')
         if target.is_superuser:
             raise serializers.ValidationError('Суперкористувача можна змінити лише в Django admin.')
