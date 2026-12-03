@@ -28,14 +28,12 @@ def create_test_image(filename="test.png", fmt="PNG", size=(10, 10)):
 class LotAPITest(APITestCase):
     def setUp(self):
         self.seller = User.objects.create_user(
-            username="seller_ivan",
             email="seller@ukma.edu.ua",
             password="StrongPassword123",
             first_name="Іван",
             last_name="Коваленко"
         )
         self.other_user = User.objects.create_user(
-            username="buyer_user",
             email="buyer@ukma.edu.ua",
             password="StrongPassword123!"
         )
