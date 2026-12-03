@@ -1,5 +1,6 @@
 from django.conf import settings
-from rest_framework import generics, permissions, status
+from rest_framework import filters, generics, permissions, status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -8,7 +9,14 @@ from rest_framework.views import APIView
 from users import services
 from users.avatars import process_avatar
 from users.models import User
-from users.serializers import AvatarSerializer, MicrosoftLoginSerializer, PublicUserSerializer, UserSerializer
+from users.permissions import IsAdmin
+from users.serializers import (
+    AdminUserSerializer,
+    AvatarSerializer,
+    MicrosoftLoginSerializer,
+    PublicUserSerializer,
+    UserSerializer,
+)
 
 
 class PublicAuthView(APIView):
@@ -97,3 +105,36 @@ class AvatarView(APIView):
     def delete_file(name):
         if name:
             User._meta.get_field('avatar').storage.delete(name)
+
+
+class AdminPagination(PageNumberPagination):
+    page_size = 20
+
+
+class AdminUserListView(generics.ListAPIView):
+    """GET /admin/users/?search=...&is_active=false"""
+
+    serializer_class = AdminUserSerializer
+    permission_classes = (IsAdmin,)
+    pagination_class = AdminPagination
+    filter_backends = (filters.SearchFilter,)
+    search_fields = ('email', 'first_name', 'last_name')
+
+    def get_queryset(self):
+        queryset = User.objects.order_by('-date_joined')
+        is_active = self.request.query_params.get('is_active')
+        if is_active in ('true', 'false'):
+            queryset = queryset.filter(is_active=is_active == 'true')
+        return queryset
+
+
+class AdminUserDetailView(generics.RetrieveUpdateAPIView):
+    """PATCH {"is_active": false} blocks the user and signs them out everywhere; {"role": "admin"} promotes."""
+
+    serializer_class = AdminUserSerializer
+    permission_classes = (IsAdmin,)
+    queryset = User.objects.all()
+    http_method_names = ('get', 'patch')
+
+    def perform_update(self, serializer):
+        services.update_user_by_admin(serializer.instance, **serializer.validated_data)
