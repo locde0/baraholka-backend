@@ -1,12 +1,13 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenRefreshView
 
-from users.views import LoginView, MeView
+from users.views import MeView, MicrosoftConfigView, MicrosoftLoginView
 
 app_name = 'users'
 
 urlpatterns = [
-    path('auth/token/', LoginView.as_view(), name='token'),
+    path('auth/microsoft/config/', MicrosoftConfigView.as_view(), name='microsoft-config'),
+    path('auth/microsoft/', MicrosoftLoginView.as_view(), name='microsoft-login'),
     path('auth/token/refresh/', TokenRefreshView.as_view(), name='token-refresh'),
     path('auth/logout/', TokenBlacklistView.as_view(), name='logout'),
     path('users/me/', MeView.as_view(), name='me'),

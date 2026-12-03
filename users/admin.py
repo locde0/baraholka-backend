@@ -26,10 +26,10 @@ class UserAdmin(BaseUserAdmin):
     list_filter = ('role', 'is_email_verified', 'is_active', 'is_staff')
     search_fields = ('email', 'first_name', 'last_name')
     ordering = ('-date_joined',)
-    readonly_fields = ('id', 'date_joined', 'last_login')
+    readonly_fields = ('id', 'microsoft_oid', 'date_joined', 'last_login')
 
     fieldsets = (
-        (None, {'fields': ('id', 'email', 'password')}),
+        (None, {'fields': ('id', 'email', 'microsoft_oid', 'password')}),
         ('Особисті дані', {'fields': ('first_name', 'last_name')}),
         ('Доступ', {'fields': ('role', 'is_email_verified', 'is_active', 'is_staff', 'is_superuser',
                                'groups', 'user_permissions')}),

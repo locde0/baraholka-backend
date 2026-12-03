@@ -1,71 +1,29 @@
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import AccessToken
 
 from users.models import User
+from users.services import issue_tokens
 
-PASSWORD = 'StrongPass123!'
 
+class IssueTokensTests(APITestCase):
+    def test_tokens_carry_user_id_and_role(self):
+        user = User.objects.create_user(email='admin@ukma.edu.ua', role=User.Role.ADMIN)
 
-class LoginTests(APITestCase):
-    url = reverse('users:token')
+        tokens = issue_tokens(user)
 
-    def setUp(self):
-        self.user = User.objects.create_user(
-            email='student@ukma.edu.ua', password=PASSWORD, is_email_verified=True,
-        )
-
-    def test_login_returns_token_pair_with_role(self):
-        response = self.client.post(self.url, {'email': 'student@ukma.edu.ua', 'password': PASSWORD})
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn('access', response.data)
-        self.assertIn('refresh', response.data)
-        access = AccessToken(response.data['access'])
-        self.assertEqual(access['user_id'], str(self.user.id))
-        self.assertEqual(access['role'], User.Role.USER)
-
-    def test_login_email_is_case_insensitive(self):
-        response = self.client.post(self.url, {'email': 'Student@UKMA.edu.ua', 'password': PASSWORD})
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-    def test_login_wrong_password(self):
-        response = self.client.post(self.url, {'email': 'student@ukma.edu.ua', 'password': 'wrong'})
-
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    def test_login_unknown_email(self):
-        response = self.client.post(self.url, {'email': 'nobody@ukma.edu.ua', 'password': PASSWORD})
-
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    def test_login_unverified_email_is_rejected(self):
-        self.user.is_email_verified = False
-        self.user.save()
-
-        response = self.client.post(self.url, {'email': 'student@ukma.edu.ua', 'password': PASSWORD})
-
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-        self.assertEqual(response.data['detail'].code, 'email_not_verified')
-
-    def test_login_blocked_user_is_rejected(self):
-        self.user.is_active = False
-        self.user.save()
-
-        response = self.client.post(self.url, {'email': 'student@ukma.edu.ua', 'password': PASSWORD})
-
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        access = AccessToken(tokens['access'])
+        self.assertEqual(str(access['user_id']), str(user.id))
+        self.assertEqual(access['role'], User.Role.ADMIN)
 
 
 class RefreshAndLogoutTests(APITestCase):
     def setUp(self):
-        User.objects.create_user(email='student@ukma.edu.ua', password=PASSWORD, is_email_verified=True)
-        response = self.client.post(
-            reverse('users:token'), {'email': 'student@ukma.edu.ua', 'password': PASSWORD},
-        )
-        self.refresh = response.data['refresh']
+        cache.clear()
+        user = User.objects.create_user(email='student@ukma.edu.ua')
+        self.refresh = issue_tokens(user)['refresh']
 
     def test_refresh_returns_new_pair(self):
         response = self.client.post(reverse('users:token-refresh'), {'refresh': self.refresh})
@@ -88,14 +46,20 @@ class RefreshAndLogoutTests(APITestCase):
         response = self.client.post(reverse('users:token-refresh'), {'refresh': self.refresh})
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_blocked_user_cannot_refresh(self):
+        User.objects.update(is_active=False)
+
+        response = self.client.post(reverse('users:token-refresh'), {'refresh': self.refresh})
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
 
 class MeTests(APITestCase):
     url = reverse('users:me')
 
     def setUp(self):
         self.user = User.objects.create_user(
-            email='student@ukma.edu.ua', password=PASSWORD, is_email_verified=True,
-            first_name='Іван', last_name='Петренко',
+            email='student@ukma.edu.ua', first_name='Іван', last_name='Петренко',
         )
 
     def test_requires_authentication(self):
@@ -112,10 +76,10 @@ class MeTests(APITestCase):
         self.assertEqual(response.data['email'], 'student@ukma.edu.ua')
         self.assertEqual(response.data['first_name'], 'Іван')
         self.assertNotIn('password', response.data)
+        self.assertNotIn('microsoft_oid', response.data)
 
     def test_works_with_bearer_token(self):
-        login = self.client.post(reverse('users:token'), {'email': 'student@ukma.edu.ua', 'password': PASSWORD})
-        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {login.data["access"]}')
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {issue_tokens(self.user)["access"]}')
 
         response = self.client.get(self.url)
 
@@ -133,12 +97,11 @@ class MeTests(APITestCase):
     def test_patch_cannot_escalate_role_or_change_email(self):
         self.client.force_authenticate(self.user)
 
-        self.client.patch(self.url, {'role': 'admin', 'email': 'other@ukma.edu.ua', 'is_email_verified': False})
+        self.client.patch(self.url, {'role': 'admin', 'email': 'other@ukma.edu.ua'})
 
         self.user.refresh_from_db()
         self.assertEqual(self.user.role, User.Role.USER)
         self.assertEqual(self.user.email, 'student@ukma.edu.ua')
-        self.assertTrue(self.user.is_email_verified)
 
     def test_put_is_not_allowed(self):
         self.client.force_authenticate(self.user)
