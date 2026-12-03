@@ -34,7 +34,7 @@ urlpatterns = [
         ),
         name='health_check',
     ),
-    path("api/v1/", include("lots.urls"))
+    path("api/v1/", include("lots.urls")),
 ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

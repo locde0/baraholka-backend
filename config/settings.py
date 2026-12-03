@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'health_check',
 
     'users',
+    'lots',
 ]
 
 AUTH_USER_MODEL = 'users.User'
