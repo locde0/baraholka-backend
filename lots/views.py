@@ -1,3 +1,63 @@
-from django.shortcuts import render
+from django.core.files.storage import default_storage
 
-# Create your views here.
+from rest_framework.response import Response
+from rest_framework.decorators import action
+from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
+from rest_framework import viewsets, permissions, filters, status
+
+from lots.models import Lot
+from lots.serializers import LotSerializer, PhotoUploadSerializer
+from lots.permissions import IsOwnerOrReadOnly
+
+import os
+import uuid
+
+class LotViewSet(viewsets.ModelViewSet):
+    queryset = Lot.objects.select_related("user").all()
+    serializer_class = LotSerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ["description"]
+    ordering_fields = ["price", "id"]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        status_param = self.request.query_params.get("status")
+        condition_param = self.request.query_params.get("condition")
+        user_id = self.request.query_params.get("user_id")
+
+        if status_param:
+            queryset = queryset.filter(status=status_param)
+        elif self.action == "list" and not user_id:
+            queryset = queryset.filter(status=Lot.Status.ACTIVE)
+
+        if condition_param:
+            queryset = queryset.filter(condition=condition_param)
+
+        if user_id:
+            queryset = queryset.filter(user_id=user_id)
+
+        return queryset
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="upload-photo",
+        permission_classes=[permissions.IsAuthenticated]
+    )
+    def upload_photo(self, request):
+        serializer = PhotoUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        image = serializer.validated_data["image"]
+        ext = os.path.splitext(image.name)[1].lower()
+        filename = f"lots/{request.user.id}/{uuid.uuid4().hex}{ext}"
+
+        saved_path = default_storage.save(filename, image)
+        file_url = default_storage.url(saved_path)
+
+        return Response({"url": file_url}, status=status.HTTP_201_CREATED)
