@@ -47,7 +47,6 @@ class LotViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
     @extend_schema(
-        summary="Завантажити фото лота на сервер зберігання",
         request=PhotoUploadSerializer,
         responses={
             201: {
