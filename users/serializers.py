@@ -21,6 +21,13 @@ class UserSerializer(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
 
+class PublicUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ('id', 'first_name', 'last_name', 'avatar', 'date_joined')
+        read_only_fields = fields
+
+
 class AvatarSerializer(serializers.Serializer):
     avatar = serializers.ImageField()
 
