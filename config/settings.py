@@ -172,6 +172,11 @@ MAILERS = {
 }
 
 
+MICROSOFT_CLIENT_ID = env('MICROSOFT_CLIENT_ID', default='')
+MICROSOFT_TENANT_ID = env('MICROSOFT_TENANT_ID', default='')
+ALLOWED_EMAIL_DOMAINS = env.list('ALLOWED_EMAIL_DOMAINS', default=['ukma.edu.ua'])
+
+
 # Django REST Framework
 # https://www.django-rest-framework.org/api-guide/settings/
 
@@ -183,6 +188,10 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    # Per IP. Limits are generous because the campus Wi-Fi puts many students behind one IP.
+    'DEFAULT_THROTTLE_RATES': {
+        'auth_microsoft': '30/min',
+    },
 }
 
 
