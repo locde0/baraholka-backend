@@ -28,6 +28,27 @@ class PublicUserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class AdminUserSerializer(serializers.ModelSerializer):
+    """An admin sees everything about a user, but changes only the role and the block."""
+
+    class Meta:
+        model = User
+        fields = (
+            'id', 'email', 'first_name', 'last_name', 'avatar', 'phone', 'discord',
+            'role', 'is_active', 'is_superuser', 'date_joined', 'last_login',
+        )
+        read_only_fields = tuple(field for field in fields if field not in ('role', 'is_active'))
+
+    def validate(self, attrs):
+        target = self.instance
+        if target == self.context['request'].user:
+            # Otherwise the last admin could lock everyone, themselves included, out of the admin panel.
+            raise serializers.ValidationError('Не можна змінювати власну роль чи блокувати себе.')
+        if target.is_superuser:
+            raise serializers.ValidationError('Суперкористувача можна змінити лише в Django admin.')
+        return attrs
+
+
 class AvatarSerializer(serializers.Serializer):
     avatar = serializers.ImageField()
 

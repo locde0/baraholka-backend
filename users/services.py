@@ -4,6 +4,7 @@ import jwt
 from django.conf import settings
 from django.utils import timezone
 from django.db import transaction
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from users.managers import UserManager
@@ -109,3 +110,30 @@ def issue_tokens(user: User) -> dict:
     refresh = RefreshToken.for_user(user)
     refresh['role'] = user.role
     return {'access': str(refresh.access_token), 'refresh': str(refresh)}
+
+
+def revoke_sessions(user: User) -> None:
+    """
+    Blacklist every refresh token of the user, so all their devices are signed out.
+
+    A blocked user is already refused on the next request (JWT auth checks is_active), but without this
+    the old sessions would come back to life after unblocking.
+    """
+    for token in OutstandingToken.objects.filter(user=user, blacklistedtoken__isnull=True):
+        BlacklistedToken.objects.get_or_create(token=token)
+
+
+@transaction.atomic
+def update_user_by_admin(user: User, *, is_active: bool | None = None, role: str | None = None) -> User:
+    fields = []
+    if role is not None and role != user.role:
+        user.role = role
+        fields.append('role')
+    if is_active is not None and is_active != user.is_active:
+        user.is_active = is_active
+        fields.append('is_active')
+        if not is_active:
+            revoke_sessions(user)
+    if fields:
+        user.save(update_fields=fields)
+    return user
