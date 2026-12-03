@@ -45,3 +45,17 @@ class LotSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(f"Некоректний URL зображення: {url}")
 
         return value
+
+class PhotoUploadSerializer(serializers.Serializer):
+    image = serializers.ImageField()
+
+    def validate_image(self, file):
+        max_size = 5 * 1024 * 1024
+        if file.size > max_size:
+            raise serializers.ValidationError("Розмір файлу не повинен перевищувати 5 МБ")
+
+        allowed_types = ["image/jpeg", "image/png", "image_webp"]
+        if file.content_type not in allowed_types:
+            raise serializers.ValidationError("Підтримуються дише формати JPEG, PNG та WebP")
+
+        return file
