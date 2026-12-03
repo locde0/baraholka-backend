@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from users import services
 from users.avatars import process_avatar
 from users.models import User
-from users.serializers import AvatarSerializer, MicrosoftLoginSerializer, UserSerializer
+from users.serializers import AvatarSerializer, MicrosoftLoginSerializer, PublicUserSerializer, UserSerializer
 
 
 class PublicAuthView(APIView):
@@ -62,6 +62,12 @@ class MeView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class PublicUserView(generics.RetrieveAPIView):
+    serializer_class = PublicUserSerializer
+    permission_classes = (permissions.IsAuthenticated,)
+    queryset = User.objects.filter(is_active=True)
 
 
 class AvatarView(APIView):
