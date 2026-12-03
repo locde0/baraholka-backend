@@ -1,3 +1,6 @@
+import os
+import uuid
+
 from django.core.files.storage import default_storage
 
 from rest_framework.response import Response
@@ -5,12 +8,12 @@ from rest_framework.decorators import action
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
 from rest_framework import viewsets, permissions, filters, status
 
+from drf_spectacular.utils import extend_schema
+
 from lots.models import Lot
 from lots.serializers import LotSerializer, PhotoUploadSerializer
 from lots.permissions import IsOwnerOrReadOnly
 
-import os
-import uuid
 
 class LotViewSet(viewsets.ModelViewSet):
     queryset = Lot.objects.select_related("user").all()
@@ -43,6 +46,21 @@ class LotViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
 
+    @extend_schema(
+        summary="Завантажити фото лота на сервер зберігання",
+        request=PhotoUploadSerializer,
+        responses={
+            201: {
+                "type": "object", 
+                "properties": {
+                    "url": {
+                        "type": "string", 
+                        "format": "uri"
+                    }
+                }
+            }
+        },
+    )
     @action(
         detail=False,
         methods=["post"],
