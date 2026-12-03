@@ -34,7 +34,7 @@ class Lot(models.Model):
     )
 
     description = models.TextField()
-    photos_url = models.JSONField(default=list, blank=True)
+    photos = models.JSONField(default=list, blank=True)
 
     class Meta:
         db_table = "lots"
