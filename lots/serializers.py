@@ -29,6 +29,7 @@ class LotSerializer(serializers.ModelSerializer):
     def validate_price(self, value):
         if value < 0:
             raise serializers.ValidationError("Поле photos має бути списком URL")
+        return value
 
     def validate_photos(self, value):
         if len(value) > 10:
