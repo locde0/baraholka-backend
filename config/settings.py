@@ -48,6 +48,8 @@ INSTALLED_APPS = [
     'rest_framework',
     'corsheaders',
     'health_check',
+
+    'lots'
 ]
 
 MIDDLEWARE = [
