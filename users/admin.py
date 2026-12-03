@@ -30,7 +30,7 @@ class UserAdmin(BaseUserAdmin):
 
     fieldsets = (
         (None, {'fields': ('id', 'email', 'microsoft_oid', 'password')}),
-        ('Особисті дані', {'fields': ('first_name', 'last_name')}),
+        ('Особисті дані', {'fields': ('first_name', 'last_name', 'avatar', 'phone', 'discord')}),
         ('Доступ', {'fields': ('role', 'is_email_verified', 'is_active', 'is_staff', 'is_superuser',
                                'groups', 'user_permissions')}),
         ('Дати', {'fields': ('date_joined', 'last_login')}),

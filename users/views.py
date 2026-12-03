@@ -1,11 +1,14 @@
 from django.conf import settings
 from rest_framework import generics, permissions, status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from users import services
-from users.serializers import MicrosoftLoginSerializer, UserSerializer
+from users.avatars import process_avatar
+from users.models import User
+from users.serializers import AvatarSerializer, MicrosoftLoginSerializer, UserSerializer
 
 
 class PublicAuthView(APIView):
@@ -59,3 +62,32 @@ class MeView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class AvatarView(APIView):
+    permission_classes = (permissions.IsAuthenticated,)
+    parser_classes = (MultiPartParser,)
+
+    def put(self, request):
+        serializer = AvatarSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = request.user
+        old_avatar = user.avatar.name
+        user.avatar.save('avatar.webp', process_avatar(serializer.validated_data['avatar']), save=False)
+        user.save(update_fields=['avatar'])
+        self.delete_file(old_avatar)
+        return Response(UserSerializer(user, context={'request': request}).data)
+
+    def delete(self, request):
+        user = request.user
+        old_avatar = user.avatar.name
+        user.avatar = ''
+        user.save(update_fields=['avatar'])
+        self.delete_file(old_avatar)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @staticmethod
+    def delete_file(name):
+        if name:
+            User._meta.get_field('avatar').storage.delete(name)
