@@ -1,6 +1,8 @@
 from django.core.files.storage import default_storage
+from django.db import transaction
 from django.db.models import Q
 
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
@@ -52,6 +54,18 @@ class LotViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            current = Lot.objects.select_for_update().get(pk=serializer.instance.pk)
+            if current.status != serializer.instance.status:
+                raise ValidationError({"detail": "Лот щойно змінився, онови сторінку"})
+            serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.orders.exists():
+            raise ValidationError({"detail": "Лот із замовленнями не можна видалити, його можна заархівувати"})
+        instance.delete()
 
     @extend_schema(
         request=PhotoUploadSerializer,
