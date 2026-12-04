@@ -59,6 +59,7 @@ INSTALLED_APPS = [
 
     'users',
     'lots',
+    'cart',
 ]
 
 AUTH_USER_MODEL = 'users.User'
