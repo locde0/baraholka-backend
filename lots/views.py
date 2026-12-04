@@ -2,6 +2,7 @@ import os
 import uuid
 
 from django.core.files.storage import default_storage
+from django.db.models import Q
 
 from rest_framework.response import Response
 from rest_framework.decorators import action
@@ -32,6 +33,8 @@ class LotViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        archived_by_others = Q(status=Lot.Status.ARCHIVED) & ~Q(user_id=self.request.user.id)
+        queryset = queryset.exclude(archived_by_others)
         status_param = self.request.query_params.get("status")
         condition_param = self.request.query_params.get("condition")
         user_id = self.request.query_params.get("user_id")
