@@ -165,3 +165,21 @@ class OrderTests(APITestCase):
         response = self.client.get(self.list_url)
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_attention_counts_what_waits_for_me(self):
+        attention_url = reverse("order-attention")
+        order_id = self.buy().data["id"]
+        second = self.make_lot("Книга", "20.00")
+        self.buy(lot=second)
+
+        self.client.force_authenticate(self.seller)
+        seller_before = self.client.get(attention_url).data
+        self.act(self.seller, order_id, "confirm")
+        self.client.force_authenticate(self.seller)
+        seller_after = self.client.get(attention_url).data
+        self.client.force_authenticate(self.buyer)
+        buyer = self.client.get(attention_url).data
+
+        self.assertEqual(seller_before, {"to_confirm": 2, "to_receive": 0})
+        self.assertEqual(seller_after, {"to_confirm": 1, "to_receive": 0})
+        self.assertEqual(buyer, {"to_confirm": 0, "to_receive": 1})
