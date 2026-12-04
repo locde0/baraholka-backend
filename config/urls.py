@@ -40,6 +40,7 @@ urlpatterns = [
         name='health_check',
     ),
     path("api/v1/", include("lots.urls")),
+    path("api/v1/", include("cart.urls")),
 
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
