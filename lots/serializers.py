@@ -45,6 +45,16 @@ class LotSerializer(serializers.ModelSerializer):
         data["photos"] = [fresh_photo_url(url) for url in data["photos"]]
         return data
 
+    def validate(self, attrs):
+        if self.instance and self.instance.status in (Lot.Status.RESERVED, Lot.Status.SOLD):
+            raise serializers.ValidationError("Заброньований або проданий лот не можна змінювати")
+        return attrs
+
+    def validate_status(self, value):
+        if value not in (Lot.Status.ACTIVE, Lot.Status.ARCHIVED):
+            raise serializers.ValidationError("Бронь і продаж змінюються лише через замовлення")
+        return value
+
     def validate_price(self, value):
         if value < 0:
             raise serializers.ValidationError("Ціна не може бути від'ємною")
