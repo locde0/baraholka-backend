@@ -77,7 +77,7 @@ class LotAPITest(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         
-        results = response.data["result"] if "results" in response.data else response.data
+        results = response.data["results"] if "results" in response.data else response.data
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["id"], self.sold_lot.id)
 

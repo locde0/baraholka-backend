@@ -33,6 +33,7 @@ class Lot(models.Model):
         default=Status.ACTIVE
     )
 
+    title = models.CharField(max_length=120)
     description = models.TextField()
     photos = models.JSONField(default=list, blank=True)
 
