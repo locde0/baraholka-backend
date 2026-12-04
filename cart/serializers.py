@@ -19,7 +19,7 @@ class CartItemSerializer(serializers.ModelSerializer):
         fields = ["id", "lot_id", "lot_details"]
         read_only_fields = ["id"]
 
-    def validate_lot(self, lot):
+    def validate_lot_id(self, lot):
         user = self.context["request"].user
 
         if lot.user == user:
