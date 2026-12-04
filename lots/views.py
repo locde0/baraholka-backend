@@ -1,6 +1,3 @@
-import os
-import uuid
-
 from django.core.files.storage import default_storage
 from django.db.models import Q
 
@@ -13,6 +10,7 @@ from rest_framework.pagination import PageNumberPagination
 from drf_spectacular.utils import extend_schema
 
 from lots.models import Lot
+from lots.photos import process_photo
 from lots.serializers import LotSerializer, PhotoUploadSerializer
 from lots.permissions import IsOwnerOrReadOnly
 
@@ -79,11 +77,8 @@ class LotViewSet(viewsets.ModelViewSet):
         serializer = PhotoUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        image = serializer.validated_data["image"]
-        ext = os.path.splitext(image.name)[1].lower()
-        filename = f"lots/{request.user.id}/{uuid.uuid4().hex}{ext}"
-
-        saved_path = default_storage.save(filename, image)
+        photo = process_photo(serializer.validated_data["image"])
+        saved_path = default_storage.save(f"lots/{photo.name}", photo)
         file_url = request.build_absolute_uri(default_storage.url(saved_path))
 
         return Response({"url": file_url}, status=status.HTTP_201_CREATED)
