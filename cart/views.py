@@ -6,6 +6,8 @@ from rest_framework.decorators import action
 
 from drf_spectacular.utils import extend_schema
 
+from lots.models import Lot
+
 from cart.models import CartItem
 from cart.serializers import CartItemSerializer
 
@@ -63,7 +65,8 @@ class CartItemViewSet(
     @action(detail=False, methods=["get"], url_path="summary")
     def summary(self, request):
         qs = self.get_queryset()
-        total = qs.aggregate(total_price=Sum("lot__price"))["total_price"] or 0
+        available = qs.filter(lot__status=Lot.Status.ACTIVE, lot__user__is_active=True)
+        total = available.aggregate(total_price=Sum("lot__price"))["total_price"] or 0
         return Response(
             {
                 "items_count": qs.count(),

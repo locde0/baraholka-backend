@@ -9,7 +9,7 @@ from cart.models import CartItem
 class CartItemSerializer(serializers.ModelSerializer):
     lot_details = LotSerializer(source="lot", read_only=True)
     lot_id = serializers.PrimaryKeyRelatedField(
-        queryset=Lot.objects.all(),
+        queryset=Lot.objects.filter(user__is_active=True),
         source="lot",
         write_only=True,
     )
@@ -26,7 +26,7 @@ class CartItemSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Ви не можете додати власний лот до кошика")
 
         if lot.status != Lot.Status.ACTIVE:
-            raise serializers.ValidationError("Цей лот недоступний для покупки (вже продпний або зарезервований)")
+            raise serializers.ValidationError("Цей лот недоступний для покупки (вже проданий або зарезервований)")
 
         if CartItem.objects.filter(user=user, lot=lot).exists():
             raise serializers.ValidationError("Цей лот вже є у вашому кошику")
