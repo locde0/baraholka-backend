@@ -35,6 +35,11 @@ class OrderSerializer(serializers.ModelSerializer):
         return ContactsSerializer(other).data
 
 
+class AttentionSerializer(serializers.Serializer):
+    to_confirm = serializers.IntegerField(help_text="Нові запити на мої лоти, які треба підтвердити або відхилити")
+    to_receive = serializers.IntegerField(help_text="Мої покупки, які продавець підтвердив і які треба забрати")
+
+
 class OrderCreateSerializer(serializers.Serializer):
     lot_id = serializers.IntegerField()
 

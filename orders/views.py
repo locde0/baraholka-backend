@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from orders import services
 from orders.models import Order
-from orders.serializers import CheckoutSerializer, OrderCreateSerializer, OrderSerializer
+from orders.serializers import AttentionSerializer, CheckoutSerializer, OrderCreateSerializer, OrderSerializer
 from users.serializers import ErrorSerializer
 
 ERRORS = {400: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer}
@@ -71,6 +71,15 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
         orders, failed = services.checkout(request.user)
         data = {"orders": orders, "failed": failed}
         return Response(CheckoutSerializer(data, context=self.get_serializer_context()).data)
+
+    @extend_schema(responses=AttentionSerializer)
+    @action(detail=False, methods=["get"])
+    def attention(self, request):
+        data = {
+            "to_confirm": Order.objects.filter(lot__user=request.user, status=Order.Status.PENDING).count(),
+            "to_receive": Order.objects.filter(buyer=request.user, status=Order.Status.CONFIRMED).count(),
+        }
+        return Response(AttentionSerializer(data).data)
 
     @extend_schema(request=None, responses={200: OrderSerializer, **ERRORS})
     @action(detail=True, methods=["post"])
