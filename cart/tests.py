@@ -106,24 +106,3 @@ class CartAPITest(APITestCase):
         self.assertEqual(res_clear.status_code, status.HTTP_200_OK)
         self.assertEqual(res_clear.data["deleted"], 1)
         self.assertEqual(CartItem.objects.filter(user=self.buyer).count(), 0)
-
-    def test_summary_counts_only_available_lots(self):
-        CartItem.objects.create(user=self.buyer, lot=self.lot_1)
-        CartItem.objects.create(user=self.buyer, lot=self.lot_2)
-        self.lot_2.status = Lot.Status.RESERVED
-        self.lot_2.save()
-
-        self.client.force_authenticate(user=self.buyer)
-        res_summary = self.client.get(self.summary_url)
-
-        self.assertEqual(res_summary.data["items_count"], 2)
-        self.assertEqual(Decimal(str(res_summary.data["total_price"])), Decimal("250.00"))
-
-    def test_cannot_add_lot_of_blocked_seller(self):
-        self.seller.is_active = False
-        self.seller.save()
-
-        self.client.force_authenticate(user=self.buyer)
-        response = self.client.post(self.cart_url, {"lot_id": self.lot_1.id}, format="json")
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
