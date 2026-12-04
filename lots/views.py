@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
 from rest_framework import viewsets, permissions, filters, status
+from rest_framework.pagination import PageNumberPagination
 
 from drf_spectacular.utils import extend_schema
 
@@ -15,13 +16,18 @@ from lots.serializers import LotSerializer, PhotoUploadSerializer
 from lots.permissions import IsOwnerOrReadOnly
 
 
+class LotPagination(PageNumberPagination):
+    page_size = 20
+
+
 class LotViewSet(viewsets.ModelViewSet):
-    queryset = Lot.objects.select_related("user").all()
+    queryset = Lot.objects.select_related("user").filter(user__is_active=True)
     serializer_class = LotSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
+    pagination_class = LotPagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
-    search_fields = ["description"]
+    search_fields = ["title", "description"]
     ordering_fields = ["price", "id"]
 
     def get_queryset(self):
@@ -75,6 +81,6 @@ class LotViewSet(viewsets.ModelViewSet):
         filename = f"lots/{request.user.id}/{uuid.uuid4().hex}{ext}"
 
         saved_path = default_storage.save(filename, image)
-        file_url = default_storage.url(saved_path)
+        file_url = request.build_absolute_uri(default_storage.url(saved_path))
 
         return Response({"url": file_url}, status=status.HTTP_201_CREATED)

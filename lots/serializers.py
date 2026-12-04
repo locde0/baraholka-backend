@@ -1,10 +1,23 @@
+from urllib.parse import urlparse
+
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.storage import default_storage
 from django.core.validators import URLValidator
 from rest_framework import serializers
 from lots.models import Lot
+from users.serializers import PublicUserSerializer
+
+
+def fresh_photo_url(url):
+    path = urlparse(url).path.removeprefix(settings.MEDIA_URL).lstrip("/")
+    if path.startswith("lots/"):
+        return default_storage.url(path)
+    return url
+
 
 class LotSerializer(serializers.ModelSerializer):
-    seller_email = serializers.ReadOnlyField(source="user.email")
+    seller = PublicUserSerializer(source="user", read_only=True)
     seller_name = serializers.SerializerMethodField()
 
     class Meta:
@@ -12,11 +25,12 @@ class LotSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "user",
-            "seller_email",
+            "seller",
             "seller_name",
             "price",
             "condition",
             "status",
+            "title",
             "description",
             "photos"
         ]
@@ -26,9 +40,14 @@ class LotSerializer(serializers.ModelSerializer):
         full_name = f"{obj.user.first_name} {obj.user.last_name}".strip()
         return full_name or obj.user.email
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["photos"] = [fresh_photo_url(url) for url in data["photos"]]
+        return data
+
     def validate_price(self, value):
         if value < 0:
-            raise serializers.ValidationError("Поле photos має бути списком URL")
+            raise serializers.ValidationError("Ціна не може бути від'ємною")
         return value
 
     def validate_photos(self, value):
@@ -55,8 +74,8 @@ class PhotoUploadSerializer(serializers.Serializer):
         if file.size > max_size:
             raise serializers.ValidationError("Розмір файлу не повинен перевищувати 5 МБ")
 
-        allowed_types = ["image/jpeg", "image/png", "image_webp"]
+        allowed_types = ["image/jpeg", "image/png", "image/webp"]
         if file.content_type not in allowed_types:
-            raise serializers.ValidationError("Підтримуються дише формати JPEG, PNG та WebP")
+            raise serializers.ValidationError("Підтримуються лише формати JPEG, PNG та WebP")
 
         return file
